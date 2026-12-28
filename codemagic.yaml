@@ -14,7 +14,7 @@ workflows:
       - name: Install Godot 4.2.2
         script: |
           set -euo pipefail
-          curl -fL --retry 5 --retry-delay 3 --retry-all-errors -C - -o godot.zip https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_macos.zip
+          curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o godot.zip https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_macos.universal.zip
           unzip -qo godot.zip
           chmod +x Godot.app/Contents/MacOS/Godot
           xattr -dr com.apple.quarantine Godot.app || true
