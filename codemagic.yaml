@@ -13,31 +13,45 @@ workflows:
     scripts:
       - name: Install Godot 4.2.2
         script: |
-          curl -sL -o godot.zip https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_macos.zip
+          set -euo pipefail
+          curl -sfL -o godot.zip https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_macos.zip
           unzip -q godot.zip
           chmod +x Godot.app/Contents/MacOS/Godot
           xattr -dr com.apple.quarantine Godot.app || true
+          Godot.app/Contents/MacOS/Godot --version
 
       - name: Install iOS export templates
         script: |
+          set -euo pipefail
           TPL_DIR="$HOME/Library/Application Support/Godot/export_templates/4.2.2.stable"
           mkdir -p "$TPL_DIR"
-          curl -sL -o templates.tpz https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_export_templates.tpz
+          curl -sfL -o templates.tpz https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_export_templates.tpz
           unzip -q templates.tpz -d /tmp/tpl
           cp /tmp/tpl/templates/ios.zip "$TPL_DIR/"
+          ls -la "$TPL_DIR"
 
       - name: Import project assets
         script: |
-          ./Godot.app/Contents/MacOS/Godot --headless --editor --quit || true
+          set -uo pipefail
+          Godot.app/Contents/MacOS/Godot --headless --editor --quit --verbose 2>&1 | tail -40
+          test -d .godot/imported && echo "IMPORT OK" || { echo "IMPORT FAILED"; exit 1; }
 
       - name: Export Xcode project from Godot
         script: |
+          set -euo pipefail
           mkdir -p build/ios
-          ./Godot.app/Contents/MacOS/Godot --headless --export-release "iOS Xcode Project"
-          ls -la build/ios/
+          Godot.app/Contents/MacOS/Godot --headless --export-release "iOS Xcode Project" 2>&1 | tail -60
+          echo "--- build/ios contents: ---"
+          ls -la build/ios/ || true
+          test -f build/ios/ScribbleJumper.xcodeproj/project.pbxproj || {
+            echo "EXPORT MISSING - searching for any xcodeproj:"
+            find . -name "*.xcodeproj" -not -path "./.godot/*" || true
+            exit 1
+          }
 
       - name: Build app (unsigned)
         script: |
+          set -euo pipefail
           cd build/ios
           xcodebuild -project ScribbleJumper.xcodeproj \
             -scheme ScribbleJumper \
@@ -52,10 +66,12 @@ workflows:
 
       - name: Package unsigned IPA
         script: |
+          set -euo pipefail
           cd build/ios
           mkdir -p payload
           APP=$(find build -name "*.app" -type d | head -1)
           echo "Found app bundle: $APP"
+          test -n "$APP"
           cp -R "$APP" payload/ScribbleJumper.app
           zip -qr ScribbleJumper-unsigned.ipa payload
           ls -la ScribbleJumper-unsigned.ipa
