@@ -1,0 +1,12 @@
+# Godot binary (kept locally, never committed - it is 100+ MB)
+Godot_v4.2.2-stable_win64.exe
+Godot_v4.2.2-stable_win64_console.exe
+
+# Godot import cache (regenerated on every machine)
+.godot/
+
+# test artifacts
+shot_*.png
+dump_*.png
+autotest.log
+*.tmp
