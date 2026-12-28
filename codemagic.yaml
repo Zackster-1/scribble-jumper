@@ -81,7 +81,7 @@ workflows:
     publishing:
       email:
         recipients:
-          - $NOTIFY_EMAIL
+          - $CI_NOTIFY_EMAIL
         notify:
           success: true
           failure: true
