@@ -81,7 +81,7 @@ workflows:
     publishing:
       email:
         recipients:
-          - REDACTED
+          - $NOTIFY_EMAIL
         notify:
           success: true
           failure: true
