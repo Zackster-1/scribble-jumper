@@ -23,6 +23,10 @@ var facing := 1.0
 var alive := true
 var score := 0
 var auto_dir := 0.0   # autotest steering override
+var touch_dir := 0.0  # mobile: -1/0/1 from touch zones or tilt
+var _touch_ids := {}  # touch index -> direction (last pressed wins)
+var _touch_order := []
+var _tilt_enabled := false
 
 var _jetpack_timer := 0.0
 var _stretch := 0.0                 # -1 stretched .. +1 squashed
@@ -36,6 +40,29 @@ var _trail_enabled := false
 func _ready() -> void:
 	_sprite.texture = (get_node_or_null("/root/Art") as Node).player_idle
 	z_index = 10
+	_tilt_enabled = DisplayServer.is_touchscreen_available()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _tilt_enabled:
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			var dir := -1.0 if event.position.x < 240.0 else 1.0
+			_touch_ids[event.index] = dir
+			_touch_order.append(event.index)
+		else:
+			_touch_ids.erase(event.index)
+			_touch_order.erase(event.index)
+		_recompute_touch_dir()
+
+
+func _recompute_touch_dir() -> void:
+	if _touch_order.is_empty():
+		touch_dir = 0.0
+		return
+	# the most recently pressed touch wins
+	touch_dir = _touch_ids[_touch_order[-1]]
 
 
 func start_game(start_pos: Vector2) -> void:
@@ -77,11 +104,18 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var input_dir := auto_dir
-	if auto_dir == 0.0:
+	if input_dir == 0.0:
+		input_dir = touch_dir
+	if input_dir == 0.0:
 		if Input.is_action_pressed("move_left"):
 			input_dir -= 1.0
 		if Input.is_action_pressed("move_right"):
 			input_dir += 1.0
+	if input_dir == 0.0 and _tilt_enabled:
+		# gyro tilt steering (device held in portrait)
+		var ax: float = Input.get_accelerometer().x
+		if absf(ax) > 0.12:
+			input_dir = clampf(ax * 2.2, -1.0, 1.0)
 
 	if input_dir != 0.0:
 		velocity.x += input_dir * MOVE_ACCEL * delta
