@@ -14,7 +14,7 @@ on:
 jobs:
   build-ios:
     name: Build & sign iOS app
-    runs-on: macos-14
+    runs-on: macos-13
     steps:
       - name: Checkout
         uses: actions/checkout@v4
