@@ -30,7 +30,7 @@ func _process(_delta: float) -> void:
 		return
 	# Single JSON read carries everything: web flag, tilt, events, perm.
 	# Strings only — eval() returns null for booleans/numbers.
-	var result: Variant = _js.eval("JSON.stringify({web: typeof window.ScribbleIsWeb !== 'undefined', t: window.ScribbleTilt ? window.ScribbleTilt.tilt : 0, e: window.ScribbleDebug ? window.ScribbleDebug.events : -1, p: window.ScribbleDebug ? window.ScribbleDebug.perm : 'none'})")
+	var result: Variant = _js.eval("JSON.stringify({web: typeof window.ScribbleIsWeb !== 'undefined', t: window.ScribbleTilt ? window.ScribbleTilt.tilt : 0, e: window.ScribbleDebug ? window.ScribbleDebug.events : -1, p: window.ScribbleDebug ? window.ScribbleDebug.perm : 'none', m: window.ScribbleDebug ? window.ScribbleDebug.mperm : 'none'})")
 	if typeof(result) != TYPE_STRING or result == "":
 		return
 	js_alive = true
@@ -43,4 +43,4 @@ func _process(_delta: float) -> void:
 		return
 	tilt_x = clampf(float(parsed.get("t", 0.0)), -1.0, 1.0)
 	events_seen = int(parsed.get("e", 0))
-	perm_text = str(parsed.get("p", "none"))
+	perm_text = str(parsed.get("p", "none")) + " / " + str(parsed.get("m", "none"))

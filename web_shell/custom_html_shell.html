@@ -188,11 +188,18 @@ body {
 			return;
 		}
 		motionAsked = true;
+		// Track each API separately so one failure doesn't hide the other's
+		// result, and capture the error name (NotAllowedError, SecurityError,
+		// ...) so we know exactly why iOS refused.
 		if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-			DeviceMotionEvent.requestPermission().then(function (r) { window.ScribbleDebug.perm = 'motion:' + r; }).catch(function (e) { window.ScribbleDebug.perm = 'motion-err'; });
+			DeviceMotionEvent.requestPermission().then(function (r) { window.ScribbleDebug.mperm = 'motion:' + r; }).catch(function (e) { window.ScribbleDebug.mperm = 'motion-err:' + (e && e.name ? e.name : e); });
+		} else {
+			window.ScribbleDebug.mperm = 'motion:n/a';
 		}
 		if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-			DeviceOrientationEvent.requestPermission().then(function (r) { window.ScribbleDebug.perm = 'orient:' + r; }).catch(function (e) { window.ScribbleDebug.perm = 'orient-err'; });
+			DeviceOrientationEvent.requestPermission().then(function (r) { window.ScribbleDebug.perm = 'orient:' + r; }).catch(function (e) { window.ScribbleDebug.perm = 'orient-err:' + (e && e.name ? e.name : e); });
+		} else {
+			window.ScribbleDebug.perm = 'orient:n/a';
 		}
 	}
 
