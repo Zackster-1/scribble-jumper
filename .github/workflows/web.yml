@@ -10,6 +10,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
   build-web:
     runs-on: ubuntu-latest
@@ -39,11 +43,21 @@ jobs:
           ./Godot --headless --export-release "Web"
           ls -la build/web/
 
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: scribble-jumper-web
           path: build/web/
 
-  # NOTE: GitHub Pages deployment is disabled on this repo's plan.
-  # Use the artifact above, or serve build/web/ from any static host.
+  deploy:
+    needs: build-web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
