@@ -244,7 +244,38 @@ body {
 	// is a real, unambiguous user gesture on a normal DOM element.
 	// Styled to match the game's paper-doodle UI (cream card, ink border,
 	// rounded corners, soft shadow).
+	//
+	// If the Godot game built its own in-canvas "Enable Tilt Controls" gate
+	// over the PLAY button (web builds do), skip the DOM button so there is
+	// only ONE button on screen. The Godot button calls
+	// window.ScribbleRequestTilt() from its pressed signal, which is still
+	// inside the user-gesture window.
 	function buildPermissionButton() {
+		if (document.getElementById('tilt-permission-btn')) {
+			return;
+		}
+		var probe = setInterval(function () {
+			if (window.ScribbleGameGate === true) {
+				clearInterval(probe); // Godot gate present: no DOM button needed.
+				return;
+			}
+			if (window.ScribbleIsWeb !== "yes") {
+				return; // game not booted yet; keep waiting
+			}
+			clearInterval(probe);
+			createDomButton();
+		}, 250);
+		// Safety: after ~6s the game has certainly booted one way or the
+		// other; if it never flagged the gate, show the DOM button anyway.
+		var deadline = setTimeout(function () {
+			clearInterval(probe);
+			if (window.ScribbleGameGate !== true) {
+				createDomButton();
+			}
+		}, 6000);
+	}
+
+	function createDomButton() {
 		if (document.getElementById('tilt-permission-btn')) {
 			return;
 		}

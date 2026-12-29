@@ -657,11 +657,13 @@ func _build_ui() -> void:
 
 	# On the web build, an "Enable Tilt Controls" button covers the PLAY
 	# button until motion permission is granted; the game cannot start
-	# before tilt is enabled there. The overlay is only created when the
-	# shell's permission helper exists (web export), and hides itself the
-	# moment permission is granted.
-	var tb_menu: Node = get_node_or_null("/root/TiltBridge")
-	if tb_menu != null and tb_menu.is_web:
+	# before tilt is enabled there. Web detection cannot rely on
+	# TiltBridge.is_web here (its first JS poll may not have run yet when
+	# the menu is built), so the JavaScriptBridge singleton itself is the
+	# reliable signal. The overlay hides the moment permission is granted.
+	var js_menu: Object = Engine.get_singleton("JavaScriptBridge")
+	if js_menu != null:
+		var tb_menu: Node = get_node_or_null("/root/TiltBridge")
 		var gate := Button.new()
 		gate.text = "Enable Tilt Controls"
 		gate.add_theme_font_size_override("font_size", 22)
@@ -692,12 +694,16 @@ func _build_ui() -> void:
 			if js != null:
 				js.eval("window.ScribbleRequestTilt && window.ScribbleRequestTilt()"))
 		menu_root.add_child(gate)
+		# Tell the shell JS that Godot owns the gate button, so it does NOT
+		# build its own DOM permission button on top of the canvas (two
+		# buttons = the top one eats taps and the Godot one looks dead).
+		js_menu.eval("window.ScribbleGameGate = true")
 		# Hide the overlay as soon as the JS side confirms permission.
 		var gate_timer := Timer.new()
 		gate_timer.wait_time = 0.3
 		gate_timer.autostart = true
 		gate_timer.timeout.connect(func() -> void:
-			if gate.visible and tb_menu.perm_text.begins_with("orient:granted"):
+			if gate.visible and tb_menu != null and tb_menu.perm_text.begins_with("orient:granted"):
 				gate.visible = false)
 		menu_root.add_child(gate_timer)
 		# PLAY is inert while the overlay is up.
