@@ -15,3 +15,7 @@ autotest.log
 *.tmp
 SideloadlySetup64.exe
 iosexport.cpp
+
+# source photos for the man experiment (kept locally, never committed)
+IMG_*.JPEG
+man_*_source.png
