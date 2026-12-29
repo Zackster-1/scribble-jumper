@@ -121,13 +121,18 @@ func _physics_process(delta: float) -> void:
 			input_dir -= 1.0
 		if Input.is_action_pressed("move_right"):
 			input_dir += 1.0
-	if input_dir == 0.0 and _tilt_enabled:
-		if _web_tilt:
+	if input_dir == 0.0:
+		# On web, tilt comes from the HTML shell via TiltBridge. The bridge
+		# confirms is_web only after its first JS poll, which can land after
+		# _ready(), so check the live flag here rather than a latched one.
+		var tb: Node = get_node_or_null("/root/TiltBridge")
+		var web_tilt_live: bool = tb != null and tb.is_web
+		if web_tilt_live:
 			# Web: tilt value arrives from the HTML shell via TiltBridge.
-			var wb: float = get_node("/root/TiltBridge").tilt_x
+			var wb: float = tb.tilt_x
 			if absf(wb) > 0.12:
 				input_dir = clampf(wb * 1.6, -1.0, 1.0)
-		else:
+		elif _tilt_enabled:
 			# gyro tilt steering (device held in portrait)
 			var ax: float = Input.get_accelerometer().x
 			if absf(ax) > 0.12:
