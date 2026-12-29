@@ -22,6 +22,7 @@ config/icon="res://icon.svg"
 Scores="*res://scripts/scores.gd"
 SFX="*res://scripts/sfx.gd"
 Art="*res://scripts/art.gd"
+TiltBridge="*res://scripts/tilt_bridge.gd"
 
 [display]
 

@@ -27,6 +27,7 @@ var touch_dir := 0.0  # mobile: -1/0/1 from touch zones or tilt
 var _touch_ids := {}  # touch index -> direction (last pressed wins)
 var _touch_order := []
 var _tilt_enabled := false
+var _web_tilt := false  # tilt via TiltBridge (web export only)
 
 var _jetpack_timer := 0.0
 var _stretch := 0.0                 # -1 stretched .. +1 squashed
@@ -41,6 +42,9 @@ func _ready() -> void:
 	_sprite.texture = (get_node_or_null("/root/Art") as Node).player_idle
 	z_index = 10
 	_tilt_enabled = DisplayServer.is_touchscreen_available()
+	# On the web export there is no accelerometer API, so tilt comes in
+	# through the TiltBridge autoload (fed by the HTML shell's JS).
+	_web_tilt = OS.get_name() == "Web" and get_node_or_null("/root/TiltBridge") != null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -112,10 +116,16 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_pressed("move_right"):
 			input_dir += 1.0
 	if input_dir == 0.0 and _tilt_enabled:
-		# gyro tilt steering (device held in portrait)
-		var ax: float = Input.get_accelerometer().x
-		if absf(ax) > 0.12:
-			input_dir = clampf(ax * 2.2, -1.0, 1.0)
+		if _web_tilt:
+			# Web: tilt value arrives from the HTML shell via TiltBridge.
+			var wb: float = get_node("/root/TiltBridge").tilt_x
+			if absf(wb) > 0.12:
+				input_dir = clampf(wb * 1.6, -1.0, 1.0)
+		else:
+			# gyro tilt steering (device held in portrait)
+			var ax: float = Input.get_accelerometer().x
+			if absf(ax) > 0.12:
+				input_dir = clampf(ax * 2.2, -1.0, 1.0)
 
 	if input_dir != 0.0:
 		velocity.x += input_dir * MOVE_ACCEL * delta
