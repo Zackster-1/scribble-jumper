@@ -80,11 +80,17 @@ workflows:
           security import identity.p12 -k ci.keychain -P ci -T /usr/bin/codesign
           # Non-fatal: CI keychains often reject partition-list updates
           security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null 2>&1 || true
-          IDENTITY=$(security find-identity -v ci.keychain | grep "iOS Build" | head -1 | awk '{print $2}')
+          echo "--- identities in keychain: ---"
+          security find-identity -v ci.keychain 2>&1 || true
+          # Guard against errexit killing the script if grep finds nothing
+          IDENTITY=$(security find-identity -v ci.keychain 2>/dev/null | grep "iOS Build" | head -1 | awk '{print $2}' || true)
+          if [ -z "$IDENTITY" ]; then
+            # fallback: first hex hash in the keychain, whatever its name
+            IDENTITY=$(security find-identity -v ci.keychain 2>/dev/null | awk '/[A-F0-9]{40}/ {print $2; exit}' || true)
+          fi
           echo "Using identity: [$IDENTITY]"
           if [ -z "$IDENTITY" ]; then
-            echo "ERROR: no identity found in keychain"
-            security find-identity -v ci.keychain || true
+            echo "ERROR: keychain import produced no usable identity"
             exit 1
           fi
           xcodebuild -project ScribbleJumper.xcodeproj \
