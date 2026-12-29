@@ -68,12 +68,15 @@ workflows:
           security default-keychain -s ci.keychain
           security set-keychain-settings -t 3600 -u ci.keychain
           # Self-signed identity via openssl -> p12 -> keychain import
+          # Use legacy algorithms: macOS security tool can't read
+          # OpenSSL 3.x AES-256 PKCS12 files.
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
             -keyout key.pem -out cert.pem \
             -subj "/CN=iOS Build/UID=CIBUILD" \
             -addext "keyUsage=digitalSignature" 2>/dev/null
           openssl pkcs12 -export -in cert.pem -inkey key.pem \
-            -out identity.p12 -passout pass:ci -name "iOS Build"
+            -out identity.p12 -passout pass:ci -name "iOS Build" \
+            -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
           security import identity.p12 -k ci.keychain -P ci -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null
           IDENTITY=$(security find-identity -v ci.keychain | grep "iOS Build" | head -1 | awk '{print $2}')
