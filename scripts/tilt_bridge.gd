@@ -7,7 +7,11 @@ extends Node
 ## On desktop/mobile native builds this stays unused (the player uses
 ## Input.get_accelerometer() there instead).
 
+signal _debug_tick
+
 var tilt_x: float = 0.0  # -1 (left) .. +1 (right), smoothed by the shell
+var last_error: String = ""
+var events_seen: int = 0
 var _js: Object = null
 var _poll_active := false
 
@@ -21,8 +25,20 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not _poll_active or _js == null:
 		return
-	# window.ScribbleTilt.tilt is kept in sync by the HTML shell's
-	# devicemotion listener; reading it is a cheap expression eval.
-	var result: Variant = _js.eval("window.ScribbleTilt ? window.ScribbleTilt.tilt : 0")
-	if typeof(result) == TYPE_FLOAT or typeof(result) == TYPE_INT:
-		tilt_x = clampf(float(result), -1.0, 1.0)
+	# window.ScribbleTilt is kept in sync by the HTML shell's sensor
+	# listeners; reading it is a cheap expression eval. Also grab the
+	# raw JS-side counters for the on-screen debug readout.
+	var result: Variant = _js.eval("JSON.stringify({t: window.ScribbleTilt ? window.ScribbleTilt.tilt : 0, e: window.ScribbleDebug ? window.ScribbleDebug.events : -1, p: window.ScribbleDebug ? window.ScribbleDebug.perm : 'none'})")
+	if typeof(result) == TYPE_STRING and result != "":
+		var parsed: Variant = JSON.parse_string(result)
+		if typeof(parsed) == TYPE_DICTIONARY:
+			var prev_events: int = events_seen
+			tilt_x = clampf(float(parsed.get("t", 0.0)), -1.0, 1.0)
+			events_seen = int(parsed.get("e", 0))
+			if events_seen != prev_events:
+				last_error = "events"
+			_debug_tick.emit()
+		else:
+			last_error = "bad json: " + str(parsed)
+	else:
+		last_error = "no result from JS"

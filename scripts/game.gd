@@ -20,6 +20,7 @@ var _shake := 0.0
 var ui: CanvasLayer
 var score_label: Label
 var best_label: Label
+var tilt_debug: Label
 var menu_root: Control
 var pause_root: Control
 var over_root: Control
@@ -573,6 +574,13 @@ func _quit_to_menu() -> void:
 
 # --------------------------------------------------------------------- UI
 
+func _update_tilt_debug() -> void:
+	if tilt_debug == null:
+		return
+	var tb: Node = get_node("/root/TiltBridge")
+	tilt_debug.text = "tilt: %.2f  events: %d  perm: %s" % [tb.tilt_x, tb.events_seen, tb.last_error if tb.last_error != "events" else "?"]
+
+
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	ui.name = "UI"
@@ -590,6 +598,17 @@ func _build_ui() -> void:
 	best_label.add_theme_color_override("font_color", Color(0.4, 0.45, 0.55))
 	best_label.position = Vector2(18, 58)
 	ui.add_child(best_label)
+
+	# Web tilt debug readout (tiny, bottom-left; helps diagnose on devices).
+	if OS.get_name() == "Web":
+		tilt_debug = Label.new()
+		tilt_debug.add_theme_font_size_override("font_size", 13)
+		tilt_debug.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55))
+		tilt_debug.position = Vector2(8, SCREEN_H - 26)
+		tilt_debug.text = "tilt: ..."
+		ui.add_child(tilt_debug)
+		get_node("/root/TiltBridge")._debug_tick.connect(_update_tilt_debug)
+		_update_tilt_debug()
 
 	# ---- menu ----
 	menu_root = Control.new()

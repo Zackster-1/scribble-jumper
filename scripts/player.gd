@@ -44,11 +44,15 @@ func _ready() -> void:
 	_tilt_enabled = DisplayServer.is_touchscreen_available()
 	# On the web export there is no accelerometer API, so tilt comes in
 	# through the TiltBridge autoload (fed by the HTML shell's JS).
+	# Touchscreen detection can be unreliable in mobile browsers, so on
+	# web we also accept touch events and tilt unconditionally.
 	_web_tilt = OS.get_name() == "Web" and get_node_or_null("/root/TiltBridge") != null
+	if _web_tilt:
+		_tilt_enabled = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _tilt_enabled:
+	if not (_tilt_enabled or _web_tilt):
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:

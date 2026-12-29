@@ -145,10 +145,12 @@ body {
 // on the first tap.
 (function () {
 	window.ScribbleTilt = { tilt: 0.0 };
+	window.ScribbleDebug = { events: 0, perm: 'none' };
 	var tiltValue = 0.0;
 	var motionAsked = false;
 
 	function onOrientation(event) {
+		window.ScribbleDebug.events++;
 		var gamma = event.gamma;
 		if (gamma === null || typeof gamma === 'undefined') {
 			return;
@@ -163,6 +165,7 @@ body {
 	}
 
 	function onMotion(event) {
+		window.ScribbleDebug.events++;
 		// Fallback: some Android WebViews only fire devicemotion.
 		// Derive tilt from gravity components (gamma-equivalent).
 		var g = event.accelerationIncludingGravity;
@@ -181,10 +184,10 @@ body {
 		}
 		motionAsked = true;
 		if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-			DeviceMotionEvent.requestPermission().catch(function () {});
+			DeviceMotionEvent.requestPermission().then(function (r) { window.ScribbleDebug.perm = 'motion:' + r; }).catch(function (e) { window.ScribbleDebug.perm = 'motion-err'; });
 		}
 		if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-			DeviceOrientationEvent.requestPermission().catch(function () {});
+			DeviceOrientationEvent.requestPermission().then(function (r) { window.ScribbleDebug.perm = 'orient:' + r; }).catch(function (e) { window.ScribbleDebug.perm = 'orient-err'; });
 		}
 	}
 
