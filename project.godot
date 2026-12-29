@@ -27,14 +27,7 @@ Art="*res://scripts/art.gd"
 
 window/size/viewport_width=480
 window/size/viewport_height=800
-window/stretch_mode=2
-window/stretch/aspect="keep"
-
-[display]
-
-window/size/viewport_width=480
-window/size/viewport_height=800
-window/stretch_mode=2
+window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 
 [input]
