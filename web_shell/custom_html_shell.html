@@ -234,22 +234,23 @@ const engine = new Engine(GODOT_CONFIG);
 	// cross-origin isolation via a service worker that rewrites responses.
 	// After the SW takes control, reload so the engine sees a
 	// cross-origin-isolated context with SharedArrayBuffer available.
-	if (!window.crossOriginIsolated && 'serviceWorker' in navigator && location.protocol === 'https:') {
-		fetch('sw.js').then(function (r) {
-			return r.text();
-		}).then(function (swCode) {
-			const blob = new Blob([swCode], { type: 'application/javascript' });
-			return navigator.serviceWorker.register(URL.createObjectURL(blob), { scope: './' });
-		}).then(function () {
+	if (!window.crossOriginIsolated && 'serviceWorker' in navigator) {
+		// Service workers can only be registered from a real same-origin
+		// file (blob URLs are forbidden), so register the deployed sw.js.
+		navigator.serviceWorker.register('sw.js').then(function () {
 			if (navigator.serviceWorker.controller) {
-				startEngine(); // already isolated on a previous visit
+				startEngine(); // this document already came through the SW
 				return;
 			}
-			// First visit: activate and reload once so the document
-			// itself is served with the isolation headers.
-			return navigator.serviceWorker.ready.then(function () {
-				location.reload();
-			});
+			if (sessionStorage.getItem('coiReloaded')) {
+				// We already reloaded once; don't loop forever.
+				startEngine();
+				return;
+			}
+			// First visit: reload once so the document itself is served
+			// through the service worker with the isolation headers.
+			sessionStorage.setItem('coiReloaded', '1');
+			location.reload();
 		}).catch(function (err) {
 			console.warn('Service worker isolation bootstrap failed:', err);
 			startEngine(); // try anyway; may work on hosts with proper headers
