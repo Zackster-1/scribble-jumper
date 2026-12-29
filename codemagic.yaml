@@ -70,10 +70,15 @@ workflows:
           # Self-signed identity via openssl -> p12 -> keychain import
           # Use legacy algorithms: macOS security tool can't read
           # OpenSSL 3.x AES-256 PKCS12 files.
+          # CRITICAL: extendedKeyUsage=codeSigning is required or
+          # find-identity reports "0 valid identities" and codesign
+          # refuses the certificate.
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
             -keyout key.pem -out cert.pem \
             -subj "/CN=iOS Build/UID=CIBUILD" \
-            -addext "keyUsage=digitalSignature" 2>/dev/null
+            -addext "keyUsage=digitalSignature" \
+            -addext "extendedKeyUsage=codeSigning" \
+            -addext "basicConstraints=critical,CA:false"
           openssl pkcs12 -export -in cert.pem -inkey key.pem \
             -out identity.p12 -passout pass:ci -name "iOS Build" \
             -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
@@ -85,8 +90,8 @@ workflows:
           # Guard against errexit killing the script if grep finds nothing
           IDENTITY=$(security find-identity -v ci.keychain 2>/dev/null | grep "iOS Build" | head -1 | awk '{print $2}' || true)
           if [ -z "$IDENTITY" ]; then
-            # fallback: first hex hash in the keychain, whatever its name
-            IDENTITY=$(security find-identity -v ci.keychain 2>/dev/null | awk '/[A-F0-9]{40}/ {print $2; exit}' || true)
+            # fallback: extract the SHA-1 fingerprint directly from the cert
+            IDENTITY=$(security find-certificate -c "iOS Build" -Z ci.keychain 2>/dev/null | grep "SHA-1" | head -1 | awk '{print $NF}' || true)
           fi
           echo "Using identity: [$IDENTITY]"
           if [ -z "$IDENTITY" ]; then
