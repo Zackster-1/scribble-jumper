@@ -80,7 +80,8 @@ workflows:
           security import identity.p12 -k ci.keychain -P ci -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null
           IDENTITY=$(security find-identity -v ci.keychain | grep "iOS Build" | head -1 | awk '{print $2}')
-          echo "Using identity: $IDENTITY"
+          echo "Using identity: [$IDENTITY]"
+          security find-identity -v ci.keychain || true
           xcodebuild -project ScribbleJumper.xcodeproj \
             -scheme ScribbleJumper \
             -configuration Release \
@@ -93,7 +94,8 @@ workflows:
             DEVELOPMENT_TEAM= \
             PRODUCT_BUNDLE_IDENTIFIER=com.zackster.scribblejumper \
             ARCHS=arm64 \
-            ONLY_ACTIVE_ARCH=NO
+            ONLY_ACTIVE_ARCH=NO 2>&1 | tail -60
+          exit ${PIPESTATUS[0]}
 
       - name: Package unsigned IPA
         script: |
