@@ -128,11 +128,13 @@ func _physics_process(delta: float) -> void:
 		var tb: Node = get_node_or_null("/root/TiltBridge")
 		var web_tilt_live: bool = tb != null and tb.is_web
 		if web_tilt_live:
-			# Web: tilt value arrives from the HTML shell via TiltBridge.
-			# Fixed 2x gain over the original mapping (no menu slider).
-			var wb: float = tb.tilt_x
-			if absf(wb) > 0.05:
-				input_dir = clampf(wb * 1.6 * tb.sensitivity, -1.0, 1.0)
+			# Doodle Jump–like feel: the shell maps ~25 degrees of tilt to
+			# full deflection and the raw value is used directly, so steering
+			# is proportional (gentle tilt = gentle drift, firm tilt = fast).
+			# Small deadzone keeps a perfectly flat phone still.
+			var wb: float = tb.tilt_x * tb.sensitivity
+			if absf(wb) > 0.08:
+				input_dir = clampf(wb, -1.0, 1.0)
 		elif _tilt_enabled:
 			# gyro tilt steering (device held in portrait)
 			var ax: float = Input.get_accelerometer().x

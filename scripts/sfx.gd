@@ -9,7 +9,7 @@ var _players := {}
 var _music: AudioStreamPlayer
 var _music_timer := 0.0
 var _music_step := 0
-var _music_enabled := true
+var _music_enabled := false  # music removed for now; stays in the files, off by default
 var _sfx_enabled := true
 
 

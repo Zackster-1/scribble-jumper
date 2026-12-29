@@ -655,6 +655,60 @@ func _build_ui() -> void:
 	play_btn.pressed.connect(_start_game)
 	menu_root.add_child(play_btn)
 
+	# On the web build, an "Enable Tilt Controls" button covers the PLAY
+	# button until motion permission is granted; the game cannot start
+	# before tilt is enabled there. The overlay is only created when the
+	# shell's permission helper exists (web export), and hides itself the
+	# moment permission is granted.
+	var tb_menu: Node = get_node_or_null("/root/TiltBridge")
+	if tb_menu != null and tb_menu.is_web:
+		var gate := Button.new()
+		gate.text = "Enable Tilt Controls"
+		gate.add_theme_font_size_override("font_size", 22)
+		gate.add_theme_color_override("font_color", Color(0.15, 0.18, 0.25))
+		gate.custom_minimum_size = Vector2(220, 54)
+		gate.position = Vector2(SCREEN_W * 0.5 - 110, SCREEN_H * 0.55)
+		gate.size = Vector2(220, 54)
+		var gate_normal := StyleBoxFlat.new()
+		gate_normal.bg_color = Color(0.99, 0.97, 0.9, 0.98)
+		gate_normal.border_color = Color(0.2, 0.24, 0.32)
+		gate_normal.set_border_width_all(3)
+		gate_normal.set_corner_radius_all(12)
+		gate_normal.shadow_color = Color(0.2, 0.2, 0.25, 0.3)
+		gate_normal.shadow_size = 4
+		gate_normal.shadow_offset = Vector2(2, 4)
+		gate.add_theme_stylebox_override("normal", gate_normal)
+		var gate_hl := gate_normal.duplicate()
+		gate_hl.bg_color = Color(1.0, 0.98, 0.82, 1.0)
+		gate.add_theme_stylebox_override("hover", gate_hl)
+		var gate_pr := gate_normal.duplicate()
+		gate_pr.bg_color = Color(0.9, 0.88, 0.8, 1.0)
+		gate_pr.shadow_size = 1
+		gate_pr.shadow_offset = Vector2(1, 1)
+		gate.add_theme_stylebox_override("pressed", gate_pr)
+		gate.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		gate.pressed.connect(func() -> void:
+			var js: Object = Engine.get_singleton("JavaScriptBridge")
+			if js != null:
+				js.eval("window.ScribbleRequestTilt && window.ScribbleRequestTilt()"))
+		menu_root.add_child(gate)
+		# Hide the overlay as soon as the JS side confirms permission.
+		var gate_timer := Timer.new()
+		gate_timer.wait_time = 0.3
+		gate_timer.autostart = true
+		gate_timer.timeout.connect(func() -> void:
+			if gate.visible and tb_menu.perm_text.begins_with("orient:granted"):
+				gate.visible = false)
+		menu_root.add_child(gate_timer)
+		# PLAY is inert while the overlay is up.
+		play_btn.disabled = true
+		var play_timer := Timer.new()
+		play_timer.wait_time = 0.3
+		play_timer.autostart = true
+		play_timer.timeout.connect(func() -> void:
+			play_btn.disabled = gate.visible)
+		menu_root.add_child(play_timer)
+
 	var best_menu := Label.new()
 	best_menu.text = "Best: %d" % Scores.high_score
 	best_menu.add_theme_font_size_override("font_size", 26)

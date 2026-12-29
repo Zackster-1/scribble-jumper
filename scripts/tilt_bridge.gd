@@ -17,7 +17,7 @@ var perm_text: String = "none"
 var is_web: bool = false
 var js_alive: bool = false  # did the JS side answer at all?
 var last_raw: String = ""   # raw JSON string from JS (for debugging)
-var sensitivity: float = 2.0  # fixed tilt gain (2x the original mapping)
+var sensitivity: float = 1.0  # tilt gain multiplier (Doodle Jump-like feel)
 var _js: Object = null
 
 
