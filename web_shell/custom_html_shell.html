@@ -153,6 +153,7 @@ body {
 	window.ScribbleDebug = { events: 0, perm: 'none' };
 	var tiltValue = 0.0;
 	var motionAsked = false;
+	var orientPending = false;
 
 	function onOrientation(event) {
 		window.ScribbleDebug.events++;
@@ -188,34 +189,59 @@ body {
 			return;
 		}
 		motionAsked = true;
-		// Track each API separately so one failure doesn't hide the other's
-		// result, and capture the error name (NotAllowedError, SecurityError,
-		// ...) so we know exactly why iOS refused.
-		// IMPORTANT: request MOTION only on the first tap. iOS can reject an
-		// orientation request made in the same tap as a motion request; if
-		// motion succeeds we retry orientation on later taps.
+		// iOS gates BOTH motion and orientation behind one permission, and
+		// requestPermission() must run inside a real user gesture or it
+		// throws NotAllowedError. Firing two requests in the same tap makes
+		// iOS reject the second, so we request MOTION only -- the devicemotion
+		// fallback below derives tilt from accelerometer data, which is all
+		// the game needs. Orientation is a nice-to-have, requested on a
+		// later tap once motion is granted.
 		var hasMotion = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
-		var hasOrient = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
 		if (hasMotion) {
 			DeviceMotionEvent.requestPermission().then(function (r) {
 				window.ScribbleDebug.mperm = 'motion:' + r;
-				if (r === 'granted' && hasOrient) {
-					// Motion granted: orientation can be asked on a later tap.
+				window.ScribbleDebug.perm = 'orient:' + r; // same gate on iOS
+				if (r === 'granted') {
+					// Motion granted. Ask for orientation on a LATER tap so it
+					// gets its own user gesture (never in this same tap).
 					motionAsked = false;
+					orientPending = true;
 				}
-			}).catch(function (e) { window.ScribbleDebug.mperm = 'motion-err:' + (e && e.name ? e.name : e); });
+			}).catch(function (e) {
+				window.ScribbleDebug.mperm = 'motion-err:' + (e && e.name ? e.name : e);
+			});
 		} else {
 			window.ScribbleDebug.mperm = 'motion:n/a';
-		}
-		if (hasOrient) {
-			DeviceOrientationEvent.requestPermission().then(function (r) { window.ScribbleDebug.perm = 'orient:' + r; }).catch(function (e) { window.ScribbleDebug.perm = 'orient-err:' + (e && e.name ? e.name : e); });
-		} else {
 			window.ScribbleDebug.perm = 'orient:n/a';
 		}
 	}
 
-	window.addEventListener('touchstart', askMotionPermission);
-	window.addEventListener('pointerdown', askMotionPermission);
+	function requestOrientationLater() {
+		// Separate gesture from the motion request: iOS rejects an
+		// orientation request sharing a gesture with motion.
+		if (!orientPending) {
+			return;
+		}
+		orientPending = false;
+		if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+			DeviceOrientationEvent.requestPermission().then(function (r) {
+				window.ScribbleDebug.perm = 'orient:' + r;
+			}).catch(function (e) { window.ScribbleDebug.perm = 'orient-err:' + (e && e.name ? e.name : e); });
+		}
+	}
+
+	function onTap() {
+		if (!motionAsked) {
+			askMotionPermission();
+		} else {
+			requestOrientationLater();
+		}
+	}
+
+	// One listener only: a finger tap fires BOTH touchstart and pointerdown,
+	// so listening to both would run the request twice on one gesture.
+	window.addEventListener('touchstart', onTap, { passive: true });
+	window.addEventListener('pointerdown', onTap, { passive: true });
 	// gamma (tilt axis) lives on deviceorientation; devicemotion is the
 	// Android fallback. Both request the same iOS motion permission.
 	window.addEventListener('deviceorientation', onOrientation);
