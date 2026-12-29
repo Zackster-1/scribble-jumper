@@ -2,6 +2,10 @@
 ## Procedural art factory. Draws every sprite of the game at startup with
 ## wobbly, hand-sketched outlines so everything looks pen-drawn on paper.
 
+# Preload explicitly instead of relying on the global class cache, which is
+# not committed to git and can be missing on a fresh checkout (runner exports).
+const Ink := preload("res://scripts/ink.gd")
+
 # --- textures exposed to the rest of the game -----------------------------
 var player_idle: ImageTexture
 var player_stretch: ImageTexture
