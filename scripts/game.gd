@@ -576,10 +576,16 @@ func _quit_to_menu() -> void:
 
 func _check_web_debug() -> void:
 	var tb: Node = get_node_or_null("/root/TiltBridge")
-	if tb == null or not tb.is_web:
-		return  # not a browser: never show the readout
-	if not tilt_debug.visible:
+	if tb == null:
+		tilt_debug.text = "debug: no TiltBridge"
 		tilt_debug.visible = true
+		return
+	if not tb.is_web:
+		# Show why web is not detected, but only briefly useful info.
+		tilt_debug.text = "debug: js_alive=%s" % str(tb.js_alive)
+		tilt_debug.visible = true
+		return
+	tilt_debug.visible = true
 	tilt_debug.text = "tilt: %.2f  events: %d  perm: %s" % [tb.tilt_x, tb.events_seen, tb.perm_text]
 
 

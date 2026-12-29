@@ -146,8 +146,9 @@ body {
 // iOS 12.2+ requires a user gesture to grant motion permission; we ask
 // on the first tap.
 (function () {
-	// Ground truth for web detection: this script only runs in a browser.
-	window.ScribbleIsWeb = true;
+	# Ground truth for web detection: this script only runs in a browser.
+	# (String, not boolean — Godot's eval() returns null for non-strings.)
+	window.ScribbleIsWeb = "yes";
 	window.ScribbleTilt = { tilt: 0.0 };
 	window.ScribbleDebug = { events: 0, perm: 'none' };
 	var tiltValue = 0.0;
