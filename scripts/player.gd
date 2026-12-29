@@ -12,7 +12,7 @@ const MAX_FALL := 900.0             # terminal velocity keeps landings reliable
 const SPRING_VELOCITY := 1250.0
 const JETPACK_VELOCITY := 980.0
 const JETPACK_TIME := 1.35
-const MAX_SPEED := 475.0
+const MAX_SPEED := 593.0
 # Direct-velocity steering (Doodle Jump feel): tilt maps straight to a target
 # horizontal speed, and the actual speed chases that target quickly. This is
 # far more controllable than acceleration-based movement, where momentum makes
