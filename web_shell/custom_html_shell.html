@@ -164,8 +164,8 @@ body {
 		// Direct-velocity steering (see player.gd): tilt maps proportionally
 		// to target speed. Full deflection at ~22 degrees of tilt. A small
 		// deadzone near zero ignores hand jitter / a perfectly-flat phone.
-		var TILT_FULL := 22.0;   // degrees of tilt that reach full speed
-		var DEAD := 1.5;         // degrees of deadzone around center
+		var TILT_FULL = 22.0;   // degrees of tilt that reach full speed
+		var DEAD = 1.5;         // degrees of deadzone around center
 		var target = 0.0;
 		var mag = Math.abs(gamma);
 		if (mag > DEAD) {
