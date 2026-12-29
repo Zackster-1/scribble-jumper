@@ -56,9 +56,15 @@ workflows:
         script: |
           set -euo pipefail
           cd build/ios
-          # Force-disable signing at every level: Xcode 15+ ignores
-          # CODE_SIGNING_ALLOWED from the command line when the project
-          # sets its own values, so pass them as build settings too.
+          # Xcode 15+ ignores command-line signing overrides when the
+          # project defines its own. Guaranteed fix: strip every signing
+          # setting straight out of the generated project file.
+          PBX=ScribbleJumper.xcodeproj/project.pbxproj
+          for KEY in DEVELOPMENT_TEAM CODE_SIGN_IDENTITY "CODE_SIGN_STYLE" PROVISIONING_PROFILE_SPECIFIER "PROVISIONING_PROFILE" CODE_SIGN_ENTITLEMENTS EXPANDED_CODE_SIGN_IDENTITY; do
+            sed -i '' "/$KEY =/d" "$PBX"
+          done
+          echo "--- remaining signing refs in project file: ---"
+          grep -c "CODE_SIGN" "$PBX" || echo "none"
           xcodebuild -project ScribbleJumper.xcodeproj \
             -scheme ScribbleJumper \
             -configuration Release \
@@ -69,8 +75,6 @@ workflows:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM= \
-            EXPANDED_CODE_SIGN_IDENTITY= \
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO
