@@ -152,8 +152,7 @@ body {
 	window.ScribbleTilt = { tilt: 0.0 };
 	window.ScribbleDebug = { events: 0, perm: 'none' };
 	var tiltValue = 0.0;
-	var motionAsked = false;
-	var orientPending = false;
+	var listenersAttached = false;
 
 	function onOrientation(event) {
 		window.ScribbleDebug.events++;
@@ -184,68 +183,91 @@ body {
 		window.ScribbleTilt.tilt = tiltValue;
 	}
 
-	function askMotionPermission() {
-		if (motionAsked) {
+	function attachListeners() {
+		if (listenersAttached) {
 			return;
 		}
-		motionAsked = true;
-		// iOS gates BOTH motion and orientation behind one permission, and
-		// requestPermission() must run inside a real user gesture or it
-		// throws NotAllowedError. Firing two requests in the same tap makes
-		// iOS reject the second, so we request MOTION only -- the devicemotion
-		// fallback below derives tilt from accelerometer data, which is all
-		// the game needs. Orientation is a nice-to-have, requested on a
-		// later tap once motion is granted.
-		var hasMotion = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
-		if (hasMotion) {
-			DeviceMotionEvent.requestPermission().then(function (r) {
-				window.ScribbleDebug.mperm = 'motion:' + r;
-				window.ScribbleDebug.perm = 'orient:' + r; // same gate on iOS
-				if (r === 'granted') {
-					// Motion granted. Ask for orientation on a LATER tap so it
-					// gets its own user gesture (never in this same tap).
-					motionAsked = false;
-					orientPending = true;
-				}
-			}).catch(function (e) {
-				window.ScribbleDebug.mperm = 'motion-err:' + (e && e.name ? e.name : e);
-			});
-		} else {
-			window.ScribbleDebug.mperm = 'motion:n/a';
+		listenersAttached = true;
+		// gamma (tilt axis) lives on deviceorientation; devicemotion is the
+		// Android fallback. Both request the same iOS motion permission.
+		window.addEventListener('deviceorientation', onOrientation);
+		window.addEventListener('devicemotion', onMotion);
+	}
+
+	// Mirror the approach used by working iOS tilt sites (e.g. RigPolice's
+	// gyroscope test): request ONLY DeviceOrientationEvent permission, from a
+	// dedicated button with a clean user gesture, and attach listeners only
+	// after the grant resolves. Firing multiple requestPermission() calls or
+	// requesting from a game-canvas tap makes iOS reject with NotAllowedError.
+	function requestOrientationPermission() {
+		var btn = document.getElementById('tilt-permission-btn');
+		if (btn) {
+			btn.style.display = 'none';
+		}
+		if (typeof DeviceOrientationEvent === 'undefined') {
+			window.ScribbleDebug.perm = 'orient:unsupported';
+			attachListeners();
+			return;
+		}
+		if (typeof DeviceOrientationEvent.requestPermission !== 'function') {
+			// Android / older iOS: no permission gate needed.
 			window.ScribbleDebug.perm = 'orient:n/a';
-		}
-	}
-
-	function requestOrientationLater() {
-		// Separate gesture from the motion request: iOS rejects an
-		// orientation request sharing a gesture with motion.
-		if (!orientPending) {
+			attachListeners();
 			return;
 		}
-		orientPending = false;
-		if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-			DeviceOrientationEvent.requestPermission().then(function (r) {
-				window.ScribbleDebug.perm = 'orient:' + r;
-			}).catch(function (e) { window.ScribbleDebug.perm = 'orient-err:' + (e && e.name ? e.name : e); });
-		}
+		DeviceOrientationEvent.requestPermission().then(function (r) {
+			window.ScribbleDebug.perm = 'orient:' + r;
+			if (r === 'granted') {
+				attachListeners();
+			} else {
+				// Denied: show the button again so the user can retry.
+				window.ScribbleDebug.perm = 'orient:denied';
+				if (btn) {
+					btn.style.display = 'block';
+				}
+			}
+		}).catch(function (e) {
+			window.ScribbleDebug.perm = 'orient-err:' + (e && e.name ? e.name : e);
+			if (btn) {
+				btn.style.display = 'block';
+			}
+		});
 	}
 
-	function onTap() {
-		if (!motionAsked) {
-			askMotionPermission();
-		} else {
-			requestOrientationLater();
+	// Expose for the button's onclick and for the debug overlay.
+	window.ScribbleRequestTilt = requestOrientationPermission;
+
+	// Build the permission button. It sits above the game canvas so the tap
+	// is a real, unambiguous user gesture on a normal DOM element.
+	function buildPermissionButton() {
+		if (document.getElementById('tilt-permission-btn')) {
+			return;
 		}
+		var btn = document.createElement('button');
+		btn.id = 'tilt-permission-btn';
+		btn.textContent = 'Enable Tilt Controls';
+		btn.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;' +
+			'padding:10px 18px;font-size:15px;font-family:sans-serif;border:none;border-radius:8px;' +
+			'background:#2e7d32;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;';
+		btn.addEventListener('click', function (ev) {
+			ev.stopPropagation();
+			requestOrientationPermission();
+		});
+		document.body.appendChild(btn);
+		// Hide it once permission is granted (listeners attached).
+		var check = setInterval(function () {
+			if (listenersAttached) {
+				btn.style.display = 'none';
+				clearInterval(check);
+			}
+		}, 500);
 	}
 
-	// One listener only: a finger tap fires BOTH touchstart and pointerdown,
-	// so listening to both would run the request twice on one gesture.
-	window.addEventListener('touchstart', onTap, { passive: true });
-	window.addEventListener('pointerdown', onTap, { passive: true });
-	// gamma (tilt axis) lives on deviceorientation; devicemotion is the
-	// Android fallback. Both request the same iOS motion permission.
-	window.addEventListener('deviceorientation', onOrientation);
-	window.addEventListener('devicemotion', onMotion);
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', buildPermissionButton);
+	} else {
+		buildPermissionButton();
+	}
 }());
 		</script>
 		<script>
