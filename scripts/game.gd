@@ -1,4 +1,4 @@
-﻿extends Node2D
+extends Node2D
 ## Main game orchestrator: spawning, camera, scoring, menus and restart.
 
 const SCREEN_H := 800.0
@@ -574,11 +574,13 @@ func _quit_to_menu() -> void:
 
 # --------------------------------------------------------------------- UI
 
-func _update_tilt_debug() -> void:
-	if tilt_debug == null:
-		return
-	var tb: Node = get_node("/root/TiltBridge")
-	tilt_debug.text = "tilt: %.2f  events: %d  perm: %s" % [tb.tilt_x, tb.events_seen, tb.last_error if tb.last_error != "events" else "?"]
+func _check_web_debug() -> void:
+	var tb: Node = get_node_or_null("/root/TiltBridge")
+	if tb == null or not tb.is_web:
+		return  # not a browser: never show the readout
+	if not tilt_debug.visible:
+		tilt_debug.visible = true
+	tilt_debug.text = "tilt: %.2f  events: %d  perm: %s" % [tb.tilt_x, tb.events_seen, tb.perm_text]
 
 
 func _build_ui() -> void:
@@ -599,16 +601,23 @@ func _build_ui() -> void:
 	best_label.position = Vector2(18, 58)
 	ui.add_child(best_label)
 
-	# Web tilt debug readout (tiny, bottom-left; helps diagnose on devices).
-	if OS.get_name() == "Web":
-		tilt_debug = Label.new()
-		tilt_debug.add_theme_font_size_override("font_size", 13)
-		tilt_debug.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55))
-		tilt_debug.position = Vector2(8, SCREEN_H - 26)
-		tilt_debug.text = "tilt: ..."
-		ui.add_child(tilt_debug)
-		get_node("/root/TiltBridge")._debug_tick.connect(_update_tilt_debug)
-		_update_tilt_debug()
+	# Web tilt debug readout (bottom-left; helps diagnose on devices).
+	# Web detection: TiltBridge polls a JS-side flag (reliable).
+	# Poll it lazily via a timer so the label appears even if the bridge
+	# starts a frame later than the UI.
+	tilt_debug = Label.new()
+	tilt_debug.add_theme_font_size_override("font_size", 17)
+	tilt_debug.add_theme_color_override("font_color", Color(0.7, 0.15, 0.15))
+	tilt_debug.position = Vector2(10, SCREEN_H - 34)
+	tilt_debug.text = "..."
+	tilt_debug.visible = false
+	ui.add_child(tilt_debug)
+	var web_timer: Timer = Timer.new()
+	web_timer.wait_time = 0.5
+	web_timer.one_shot = false
+	web_timer.autostart = true
+	web_timer.timeout.connect(_check_web_debug)
+	ui.add_child(web_timer)
 
 	# ---- menu ----
 	menu_root = Control.new()

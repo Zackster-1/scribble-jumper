@@ -1,4 +1,4 @@
-﻿class_name Player
+class_name Player
 extends Node2D
 ## The doodle hero. Custom platformer physics: gravity, one-way platforms,
 ## screen wrap, squash & stretch, springs, jetpack and stomping.
@@ -45,8 +45,10 @@ func _ready() -> void:
 	# On the web export there is no accelerometer API, so tilt comes in
 	# through the TiltBridge autoload (fed by the HTML shell's JS).
 	# Touchscreen detection can be unreliable in mobile browsers, so on
-	# web we also accept touch events and tilt unconditionally.
-	_web_tilt = OS.get_name() == "Web" and get_node_or_null("/root/TiltBridge") != null
+	# web we enable tilt unconditionally. Web detection is done by the
+	# bridge (JS-side flag), not OS.get_name().
+	var tb: Node = get_node_or_null("/root/TiltBridge")
+	_web_tilt = tb != null and tb.is_web
 	if _web_tilt:
 		_tilt_enabled = true
 
