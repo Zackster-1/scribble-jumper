@@ -12,7 +12,7 @@ self.addEventListener('activate', function (event) {
 
 self.addEventListener('fetch', function (event) {
 	event.respondWith(
-		fetch(event.request).then(function (response) {
+		fetch(event.request, { cache: 'reload' }).then(function (response) {
 			// Only rewrite same-origin responses; pass cross-origin through.
 			const url = new URL(event.request.url);
 			if (url.origin !== self.location.origin) {
