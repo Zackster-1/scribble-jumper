@@ -38,11 +38,13 @@ jobs:
 
       - name: Export web build
         run: |
-          mkdir -p build/web
+          mkdir -p build/webroot/v2
           ./Godot --headless --editor --quit || true
           ./Godot --headless --export-release "Web"
-          cp web_shell/sw.js build/web/sw.js
-          ls -la build/web/
+          cp web_shell/sw.js build/webroot/v2/sw.js
+          # Root redirect page so old bookmarks land on the fresh /v2/ URL.
+          printf '%s\n' '<!DOCTYPE html><html><head><meta charset="utf-8">' '<meta http-equiv="refresh" content="0; url=v2/index.html">' '</head><body><a href="v2/index.html">Continue to Scribble Jumper</a></body></html>' > build/webroot/index.html
+          ls -la build/webroot/ build/webroot/v2/
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -50,7 +52,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: build/web/
+          path: build/webroot/
 
   deploy:
     needs: build-web
