@@ -581,8 +581,8 @@ func _check_web_debug() -> void:
 		tilt_debug.visible = true
 		return
 	if not tb.is_web:
-		# Show why web is not detected, but only briefly useful info.
-		tilt_debug.text = "debug: js_alive=%s" % str(tb.js_alive)
+		# Show the raw JS answer so we can see why web detection failed.
+		tilt_debug.text = "debug: js_alive=%s  raw=%s" % [str(tb.js_alive), tb.last_raw]
 		tilt_debug.visible = true
 		return
 	tilt_debug.visible = true

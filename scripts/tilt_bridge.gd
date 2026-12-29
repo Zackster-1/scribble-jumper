@@ -16,6 +16,7 @@ var events_seen: int = 0
 var perm_text: String = "none"
 var is_web: bool = false
 var js_alive: bool = false  # did the JS side answer at all?
+var last_raw: String = ""   # raw JSON string from JS (for debugging)
 var _js: Object = null
 
 
@@ -33,6 +34,7 @@ func _process(_delta: float) -> void:
 	if typeof(result) != TYPE_STRING or result == "":
 		return
 	js_alive = true
+	last_raw = result
 	var parsed: Variant = JSON.parse_string(result)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
