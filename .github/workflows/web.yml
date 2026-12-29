@@ -1,0 +1,49 @@
+name: Deploy web build to GitHub Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Godot
+        run: |
+          curl -sL -o godot.zip https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          chmod +x Godot_v4.2.2-stable_linux.x86_64
+          mv Godot_v4.2.2-stable_linux.x86_64 Godot
+
+      - name: Install web export templates
+        run: |
+          TPL_DIR="$HOME/.local/share/godot/export_templates/4.2.2.stable"
+          mkdir -p "$TPL_DIR"
+          curl -sL -o templates.tpz https://github.com/godotengine/godot/releases/download/4.2.2-stable/Godot_v4.2.2-stable_export_templates.tpz
+          unzip -q templates.tpz -d /tmp/tpl
+          cp /tmp/tpl/templates/web_*.zip "$TPL_DIR/"
+
+      - name: Export web build
+        run: |
+          mkdir -p build/web
+          ./Godot --headless --editor --quit || true
+          ./Godot --headless --export-release "Web"
+          ls -la build/web/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scribble-jumper-web
+          path: build/web/
+
+  # NOTE: GitHub Pages deployment is disabled on this repo's plan.
+  # Use the artifact above, or serve build/web/ from any static host.
