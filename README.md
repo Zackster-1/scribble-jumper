@@ -82,4 +82,4 @@ godot --headless -- -- autotest autotest_play autotest_die   # death/restart flo
 
 A simple bot steers toward reachable platforms; it reliably climbs past
 2000+ points, encounters enemies, and dies naturally — confirming the
-generator always produces achievable jumps.
+generator always produces achievable jumps.""  
