@@ -17,12 +17,34 @@ var perm_text: String = "none"
 var is_web: bool = false
 var js_alive: bool = false  # did the JS side answer at all?
 var last_raw: String = ""   # raw JSON string from JS (for debugging)
+var sensitivity: float = 1.0  # tilt gain, adjustable in the menu (web only)
 var _js: Object = null
+
+const SENS_PATH := "user://scribble_tilt_sens.txt"
 
 
 func _ready() -> void:
 	if Engine.has_singleton("JavaScriptBridge"):
 		_js = Engine.get_singleton("JavaScriptBridge")
+	load_sensitivity()
+
+
+func load_sensitivity() -> void:
+	if FileAccess.file_exists(SENS_PATH):
+		var f := FileAccess.open(SENS_PATH, FileAccess.READ)
+		if f:
+			var txt := f.get_as_text().strip_edges()
+			f.close()
+			if txt.is_valid_float():
+				sensitivity = clampf(float(txt), 0.3, 3.0)
+
+
+func set_sensitivity(v: float) -> void:
+	sensitivity = clampf(v, 0.3, 3.0)
+	var f := FileAccess.open(SENS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(str(sensitivity))
+		f.close()
 
 
 func _process(_delta: float) -> void:
