@@ -41,6 +41,7 @@ jobs:
           mkdir -p build/web
           ./Godot --headless --editor --quit || true
           ./Godot --headless --export-release "Web"
+          cp web_shell/sw.js build/web/sw.js
           ls -la build/web/
 
       - name: Configure Pages
