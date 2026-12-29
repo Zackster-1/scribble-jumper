@@ -148,17 +148,30 @@ body {
 	var tiltValue = 0.0;
 	var motionAsked = false;
 
-	function onMotion(event) {
+	function onOrientation(event) {
 		var gamma = event.gamma;
 		if (gamma === null || typeof gamma === 'undefined') {
 			return;
 		}
 		// Portrait phone: gamma is the left/right tilt axis
-		// (-90..90 degrees). Map ~45 degrees of tilt to full deflection.
-		var target = gamma / 45.0;
+		// (-90..90 degrees). Map ~30 degrees of tilt to full deflection.
+		var target = gamma / 30.0;
 		target = Math.max(-1.0, Math.min(1.0, target));
 		// Light low-pass filter to calm sensor jitter.
-		tiltValue = tiltValue * 0.8 + target * 0.2;
+		tiltValue = tiltValue * 0.75 + target * 0.25;
+		window.ScribbleTilt.tilt = tiltValue;
+	}
+
+	function onMotion(event) {
+		// Fallback: some Android WebViews only fire devicemotion.
+		// Derive tilt from gravity components (gamma-equivalent).
+		var g = event.accelerationIncludingGravity;
+		if (!g || g.x === null) {
+			return;
+		}
+		var target = Math.atan2(-g.x, -g.y) * (180.0 / Math.PI) / 30.0;
+		target = Math.max(-1.0, Math.min(1.0, target));
+		tiltValue = tiltValue * 0.75 + target * 0.25;
 		window.ScribbleTilt.tilt = tiltValue;
 	}
 
@@ -170,10 +183,16 @@ body {
 		if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
 			DeviceMotionEvent.requestPermission().catch(function () {});
 		}
+		if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+			DeviceOrientationEvent.requestPermission().catch(function () {});
+		}
 	}
 
 	window.addEventListener('touchstart', askMotionPermission);
 	window.addEventListener('pointerdown', askMotionPermission);
+	// gamma (tilt axis) lives on deviceorientation; devicemotion is the
+	// Android fallback. Both request the same iOS motion permission.
+	window.addEventListener('deviceorientation', onOrientation);
 	window.addEventListener('devicemotion', onMotion);
 }());
 		</script>
