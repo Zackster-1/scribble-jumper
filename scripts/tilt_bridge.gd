@@ -14,6 +14,7 @@ extends Node
 var tilt_x: float = 0.0  # -1 (left) .. +1 (right), smoothed by the shell
 var events_seen: int = 0
 var perm_text: String = "none"
+var orient_perm: String = "none"  # just the deviceorientation permission state ("orient:granted", "orient:denied", ...)
 var is_web: bool = false
 var js_alive: bool = false  # did the JS side answer at all?
 var last_raw: String = ""   # raw JSON string from JS (for debugging)
@@ -49,4 +50,5 @@ func _process(_delta: float) -> void:
 	if typeof(raw_t) == TYPE_STRING and raw_t != "" and raw_t.is_valid_float():
 		tilt_x = clampf(float(raw_t), -1.0, 1.0)
 	events_seen = int(parsed.get("e", 0))
-	perm_text = str(parsed.get("p", "none")) + " / " + str(parsed.get("m", "none"))
+	orient_perm = str(parsed.get("p", "none"))
+	perm_text = orient_perm + " / " + str(parsed.get("m", "none"))

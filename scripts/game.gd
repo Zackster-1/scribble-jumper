@@ -699,11 +699,14 @@ func _build_ui() -> void:
 		# buttons = the top one eats taps and the Godot one looks dead).
 		js_menu.eval("window.ScribbleGameGate = true")
 		# Hide the overlay as soon as the JS side confirms permission.
+		# Read ONLY the orientation permission field (orient_perm) — the
+		# combined perm_text also carries the devicemotion state, and its
+		# "denied" would never match the begins_with("orient:granted") check.
 		var gate_timer := Timer.new()
 		gate_timer.wait_time = 0.3
 		gate_timer.autostart = true
 		gate_timer.timeout.connect(func() -> void:
-			if gate.visible and tb_menu != null and tb_menu.perm_text.begins_with("orient:granted"):
+			if gate.visible and tb_menu != null and tb_menu.orient_perm.begins_with("orient:granted"):
 				gate.visible = false)
 		menu_root.add_child(gate_timer)
 		# PLAY is inert while the overlay is up.
