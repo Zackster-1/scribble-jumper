@@ -12,9 +12,15 @@ const MAX_FALL := 900.0             # terminal velocity keeps landings reliable
 const SPRING_VELOCITY := 1250.0
 const JETPACK_VELOCITY := 980.0
 const JETPACK_TIME := 1.35
-const MOVE_ACCEL := 2600.0
-const MOVE_FRICTION := 1900.0
 const MAX_SPEED := 380.0
+# Direct-velocity steering (Doodle Jump feel): tilt maps straight to a target
+# horizontal speed, and the actual speed chases that target quickly. This is
+# far more controllable than acceleration-based movement, where momentum makes
+# the doodle overshoot every mid-air correction. The chase rate (below) sets
+# responsiveness: high = snappy/direct, low = floaty. Tuned so a tilt change
+# is felt almost immediately but still eases in slightly (not robotically
+# instant), which reads as "controlled" rather than "slippery".
+const STEER_RESPONSE := 14.0   # 1/seconds: how fast speed chases the target
 const FEET_OFFSET := 26.0           # feet below origin
 const BODY_HALF_W := 20.0
 
@@ -128,29 +134,26 @@ func _physics_process(delta: float) -> void:
 		var tb: Node = get_node_or_null("/root/TiltBridge")
 		var web_tilt_live: bool = tb != null and tb.is_web
 		if web_tilt_live:
-			# Doodle Jump–like feel: the shell maps ~25 degrees of tilt to
-			# full deflection and the raw value is used directly, so steering
-			# is proportional (gentle tilt = gentle drift, firm tilt = fast).
-			# Small deadzone keeps a perfectly flat phone still.
-			var wb: float = tb.tilt_x * tb.sensitivity
-			if absf(wb) > 0.08:
-				input_dir = clampf(wb, -1.0, 1.0)
+			# Direct-velocity steering (Doodle Jump feel). The shell already
+			# applies a deadzone and maps tilt proportionally to -1..+1, so
+			# here we just use the value directly (no extra deadzone that
+			# would double-apply and create a felt "jump" at the threshold).
+			input_dir = clampf(tb.tilt_x * tb.sensitivity, -1.0, 1.0)
 		elif _tilt_enabled:
 			# gyro tilt steering (device held in portrait)
 			var ax: float = Input.get_accelerometer().x
 			if absf(ax) > 0.12:
 				input_dir = clampf(ax * 2.2, -1.0, 1.0)
 
+	# Horizontal steering: DIRECT velocity model (Doodle Jump feel).
+	# The tilt/touch/key input sets a target speed; the actual speed chases
+	# that target quickly. No momentum buildup, no overshoot — the doodle
+	# tracks the input closely, which is what makes tilt steering feel
+	# controllable. Re-centering the phone stops the doodle promptly.
+	var target_speed := input_dir * MAX_SPEED
+	velocity.x = lerpf(velocity.x, target_speed, clampf(STEER_RESPONSE * delta, 0.0, 1.0))
 	if input_dir != 0.0:
-		velocity.x += input_dir * MOVE_ACCEL * delta
 		facing = input_dir
-	else:
-		# friction toward zero
-		var drop := MOVE_FRICTION * delta
-		if absf(velocity.x) <= drop:
-			velocity.x = 0.0
-		else:
-			velocity.x -= signf(velocity.x) * drop
 	velocity.x = clampf(velocity.x, -MAX_SPEED, MAX_SPEED)
 
 	_prev_feet = position.y + FEET_OFFSET
