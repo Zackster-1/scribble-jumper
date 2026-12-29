@@ -78,10 +78,15 @@ workflows:
             -out identity.p12 -passout pass:ci -name "iOS Build" \
             -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
           security import identity.p12 -k ci.keychain -P ci -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null
+          # Non-fatal: CI keychains often reject partition-list updates
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null 2>&1 || true
           IDENTITY=$(security find-identity -v ci.keychain | grep "iOS Build" | head -1 | awk '{print $2}')
           echo "Using identity: [$IDENTITY]"
-          security find-identity -v ci.keychain || true
+          if [ -z "$IDENTITY" ]; then
+            echo "ERROR: no identity found in keychain"
+            security find-identity -v ci.keychain || true
+            exit 1
+          fi
           xcodebuild -project ScribbleJumper.xcodeproj \
             -scheme ScribbleJumper \
             -configuration Release \
