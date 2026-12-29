@@ -56,27 +56,39 @@ workflows:
         script: |
           set -euo pipefail
           cd build/ios
-          # Xcode 15+ ignores command-line signing overrides when the
-          # project defines its own. Guaranteed fix: strip every signing
-          # setting straight out of the generated project file.
           PBX=ScribbleJumper.xcodeproj/project.pbxproj
-          for KEY in DEVELOPMENT_TEAM CODE_SIGN_IDENTITY "CODE_SIGN_STYLE" PROVISIONING_PROFILE_SPECIFIER "PROVISIONING_PROFILE" CODE_SIGN_ENTITLEMENTS EXPANDED_CODE_SIGN_IDENTITY; do
-            sed -i '' "/$KEY =/d" "$PBX"
-          done
-          echo "--- remaining signing refs in project file: ---"
-          grep -c "CODE_SIGN" "$PBX" || echo "none"
-          # Ad-hoc signing (identity "-") needs no Apple account and
-          # always succeeds on a Mac. Sideloadly re-signs with the
-          # user's Apple ID afterwards, so this is just a placeholder.
+          # Xcode 27 on the runner requires deployment target >= 15.0;
+          # Godot's template hardcodes 12.0. Raise it.
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 12.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' "$PBX"
+          # Xcode 27 also rejects ad-hoc ("-") signing, and refuses
+          # fully-unsigned device builds. Generate a throwaway free
+          # self-signed identity in the keychain and sign with that;
+          # Sideloadly re-signs with the user's Apple ID afterwards.
+          security create-keychain -p ci ci.keychain
+          security default-keychain -s ci.keychain
+          security set-keychain-settings -t 3600 -u ci.keychain
+          # Self-signed identity via openssl -> p12 -> keychain import
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout key.pem -out cert.pem \
+            -subj "/CN=iOS Build/UID=CIBUILD" \
+            -addext "keyUsage=digitalSignature" 2>/dev/null
+          openssl pkcs12 -export -in cert.pem -inkey key.pem \
+            -out identity.p12 -passout pass:ci -name "iOS Build"
+          security import identity.p12 -k ci.keychain -P ci -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci ci.keychain >/dev/null
+          IDENTITY=$(security find-identity -v ci.keychain | grep "iOS Build" | head -1 | awk '{print $2}')
+          echo "Using identity: $IDENTITY"
           xcodebuild -project ScribbleJumper.xcodeproj \
             -scheme ScribbleJumper \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
-            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGN_IDENTITY="$IDENTITY" \
             CODE_SIGNING_REQUIRED=YES \
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM= \
+            PRODUCT_BUNDLE_IDENTIFIER=com.zackster.scribblejumper \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO
 
