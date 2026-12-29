@@ -129,8 +129,7 @@ func _physics_process(delta: float) -> void:
 		var web_tilt_live: bool = tb != null and tb.is_web
 		if web_tilt_live:
 			# Web: tilt value arrives from the HTML shell via TiltBridge.
-			# sensitivity (menu slider) scales the gain; the shell already
-			# maps ~12 degrees of tilt to full deflection.
+			# Fixed 2x gain over the original mapping (no menu slider).
 			var wb: float = tb.tilt_x
 			if absf(wb) > 0.05:
 				input_dir = clampf(wb * 1.6 * tb.sensitivity, -1.0, 1.0)

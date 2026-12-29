@@ -17,34 +17,13 @@ var perm_text: String = "none"
 var is_web: bool = false
 var js_alive: bool = false  # did the JS side answer at all?
 var last_raw: String = ""   # raw JSON string from JS (for debugging)
-var sensitivity: float = 1.0  # tilt gain, adjustable in the menu (web only)
+var sensitivity: float = 2.0  # fixed tilt gain (2x the original mapping)
 var _js: Object = null
-
-const SENS_PATH := "user://scribble_tilt_sens.txt"
 
 
 func _ready() -> void:
 	if Engine.has_singleton("JavaScriptBridge"):
 		_js = Engine.get_singleton("JavaScriptBridge")
-	load_sensitivity()
-
-
-func load_sensitivity() -> void:
-	if FileAccess.file_exists(SENS_PATH):
-		var f := FileAccess.open(SENS_PATH, FileAccess.READ)
-		if f:
-			var txt := f.get_as_text().strip_edges()
-			f.close()
-			if txt.is_valid_float():
-				sensitivity = clampf(float(txt), 0.3, 3.0)
-
-
-func set_sensitivity(v: float) -> void:
-	sensitivity = clampf(v, 0.3, 3.0)
-	var f := FileAccess.open(SENS_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(str(sensitivity))
-		f.close()
 
 
 func _process(_delta: float) -> void:
@@ -63,6 +42,11 @@ func _process(_delta: float) -> void:
 	is_web = bool(parsed.get("web", false))
 	if not is_web:
 		return
-	tilt_x = clampf(float(parsed.get("t", 0.0)), -1.0, 1.0)
+	# Fast path: the tilt value itself is read with a tiny dedicated eval
+	# (one JSON round-trip for everything else is too slow and adds latency).
+	# No JSON parsing here -- just parse a bare number.
+	var raw_t: Variant = _js.eval("String(window.ScribbleTilt ? window.ScribbleTilt.tilt : 0)")
+	if typeof(raw_t) == TYPE_STRING and raw_t != "" and raw_t.is_valid_float():
+		tilt_x = clampf(float(raw_t), -1.0, 1.0)
 	events_seen = int(parsed.get("e", 0))
 	perm_text = str(parsed.get("p", "none")) + " / " + str(parsed.get("m", "none"))

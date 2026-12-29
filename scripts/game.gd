@@ -576,17 +576,11 @@ func _quit_to_menu() -> void:
 
 func _check_web_debug() -> void:
 	var tb: Node = get_node_or_null("/root/TiltBridge")
-	if tb == null:
-		tilt_debug.text = "debug: no TiltBridge"
-		tilt_debug.visible = true
-		return
-	if not tb.is_web:
-		# Show the raw JS answer so we can see why web detection failed.
-		tilt_debug.text = "debug: js_alive=%s  raw=%s" % [str(tb.js_alive), tb.last_raw]
-		tilt_debug.visible = true
+	if tb == null or not tb.is_web:
+		tilt_debug.visible = false
 		return
 	tilt_debug.visible = true
-	tilt_debug.text = "tilt: %.2f  events: %d  perm: %s" % [tb.tilt_x, tb.events_seen, tb.perm_text]
+	tilt_debug.text = "tilt: %.2f" % tb.tilt_x
 
 
 func _build_ui() -> void:
@@ -660,11 +654,6 @@ func _build_ui() -> void:
 	var play_btn := _menu_button("PLAY", 0.55)
 	play_btn.pressed.connect(_start_game)
 	menu_root.add_child(play_btn)
-
-	# Tilt sensitivity slider (web builds only — native uses the gyro directly).
-	var tb0: Node = get_node_or_null("/root/TiltBridge")
-	if tb0 != null and tb0.is_web:
-		_build_tilt_slider(menu_root)
 
 	var best_menu := Label.new()
 	best_menu.text = "Best: %d" % Scores.high_score
@@ -748,63 +737,6 @@ func _build_ui() -> void:
 
 
 var menu_best_ref: Label
-
-
-func _build_tilt_slider(parent: Control) -> void:
-	## Paper-doodle styled tilt sensitivity slider for the menu (web only).
-	var wrap := Control.new()
-	wrap.position = Vector2(0, SCREEN_H * 0.635)
-	wrap.size = Vector2(SCREEN_W, 44)
-	parent.add_child(wrap)
-
-	var lbl := Label.new()
-	lbl.text = "Tilt Sensitivity"
-	lbl.add_theme_font_size_override("font_size", 19)
-	lbl.add_theme_color_override("font_color", Color(0.32, 0.36, 0.45))
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.position = Vector2(0, 0)
-	lbl.size = Vector2(SCREEN_W, 22)
-	wrap.add_child(lbl)
-
-	var slider := HSlider.new()
-	slider.min_value = 0.3
-	slider.max_value = 3.0
-	slider.step = 0.1
-	slider.value = TiltBridge.sensitivity
-	slider.custom_minimum_size = Vector2(260, 28)
-	slider.position = Vector2(SCREEN_W * 0.5 - 130, 24)
-	# paper-doodle slider styling
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.99, 0.97, 0.9, 0.98)
-	track.border_color = Color(0.2, 0.24, 0.32)
-	track.set_border_width_all(3)
-	track.set_corner_radius_all(10)
-	slider.add_theme_stylebox_override("slider", track)
-	var grab := StyleBoxFlat.new()
-	grab.bg_color = Color(0.55, 0.78, 0.45)
-	grab.border_color = Color(0.2, 0.24, 0.32)
-	grab.set_border_width_all(3)
-	grab.set_corner_radius_all(9)
-	slider.add_theme_stylebox_override("grabber", grab)
-	var grab_hl := grab.duplicate()
-	grab_hl.bg_color = Color(0.65, 0.86, 0.55)
-	slider.add_theme_stylebox_override("grabber_highlight", grab_hl)
-	var tick := StyleBoxFlat.new()
-	tick.bg_color = Color(0.2, 0.24, 0.32)
-	tick.set_corner_radius_all(2)
-	slider.add_theme_stylebox_override("tick", tick)
-	var sens_lbl := Label.new()
-	sens_lbl.text = "x%.1f" % TiltBridge.sensitivity
-	sens_lbl.add_theme_font_size_override("font_size", 17)
-	sens_lbl.add_theme_color_override("font_color", Color(0.5, 0.38, 0.15))
-	sens_lbl.position = Vector2(SCREEN_W * 0.5 + 140, 28)
-	sens_lbl.size = Vector2(70, 24)
-	wrap.add_child(sens_lbl)
-
-	slider.value_changed.connect(func(v: float) -> void:
-		TiltBridge.set_sensitivity(v)
-		sens_lbl.text = "x%.1f" % v)
-	wrap.add_child(slider)
 
 
 func _menu_button(text: String, index: float) -> Button:
