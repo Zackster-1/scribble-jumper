@@ -65,17 +65,18 @@ workflows:
           done
           echo "--- remaining signing refs in project file: ---"
           grep -c "CODE_SIGN" "$PBX" || echo "none"
+          # Ad-hoc signing (identity "-") needs no Apple account and
+          # always succeeds on a Mac. Sideloadly re-signs with the
+          # user's Apple ID afterwards, so this is just a placeholder.
           xcodebuild -project ScribbleJumper.xcodeproj \
             -scheme ScribbleJumper \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
-            -allowProvisioningUpdates \
-            CODE_SIGN_IDENTITY= \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=YES \
+            CODE_SIGNING_ALLOWED=YES \
             CODE_SIGN_STYLE=Manual \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO
 
